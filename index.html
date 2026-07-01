@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Arquitectura Bancaria (Grafos y Árboles)</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --node-default: #ffffff;
+            --node-border: #007bff;
+            --node-active: #28a745;
+            --node-text-active: #ffffff;
+            --line-color: #adb5bd;
+            --matrix-active: #d4edda;
+            --badge-bg: #dc3545;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2 { text-align: center; }
+
+        .controls {
+            background: #fff;
+            padding: 15px 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        select, button, input[type="range"] {
+            padding: 8px 12px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover:not(:disabled) { background-color: #0056b3; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        
+        #btnPause { background-color: #ffc107; color: #212529; }
+        #btnPause:hover:not(:disabled) { background-color: #e0a800; }
+
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .graph-container {
+            position: relative;
+            width: 600px;
+            height: 350px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        line {
+            stroke: var(--line-color);
+            stroke-width: 3;
+        }
+
+        .node {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background-color: var(--node-default);
+            border: 3px solid var(--node-border);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            z-index: 2;
+            transform: translate(-50%, -50%);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .node.active {
+            background-color: var(--node-active);
+            border-color: var(--node-active);
+            color: var(--node-text-active);
+            transform: translate(-50%, -50%) scale(1.2);
+            box-shadow: 0 0 15px var(--node-active);
+        }
+
+        .node-label {
+            position: absolute;
+            top: 30px;
+            width: 100px;
+            text-align: center;
+            font-size: 12px;
+            color: #555;
+            pointer-events: none;
+        }
+
+        /* Insignia numérica de orden cronológico */
+        .node-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 24px;
+            height: 24px;
+            background-color: var(--badge-bg);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 3;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sequence-box, .matrix-container {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 350px;
+        }
+
+        .sequence-output {
+            font-family: monospace;
+            font-size: 16px;
+            min-height: 24px;
+            color: #d9534f;
+            font-weight: bold;
+        }
+
+        .matrix-container { overflow-x: auto; }
+        
+        table { border-collapse: collapse; width: 100%; text-align: center; font-family: monospace; }
+        th, td { border: 1px solid #dee2e6; padding: 8px; width: 30px; height: 30px; transition: background 0.3s; }
+        th { background-color: #f8f9fa; font-weight: bold; }
+        td.active-cell { background-color: var(--matrix-active); font-weight: bold; color: #155724; }
+        th.active-header { background-color: #c3e6cb; }
+
+    </style>
+</head>
+<body>
+
+    <h1>Simulador de Sincronización Bancaria</h1>
+    
+    <div class="controls">
+        <label for="algorithm"><strong>Algoritmo:</strong></label>
+        <select id="algorithm">
+            <option value="preorder">Preorden (Raíz-Izq-Der)</option>
+            <option value="inorder">Inorden (Izq-Raíz-Der)</option>
+            <option value="postorder" selected>Postorden (Izq-Der-Raíz) [ÓPTIMO]</option>
+        </select>
+
+        <label for="speed"><strong>Velocidad:</strong></label>
+        <input type="range" id="speed" min="400" max="2500" step="100" value="1200" style="direction: rtl;">
+        
+        <button id="btnStart">Iniciar Simulación</button>
+        <button id="btnPause" disabled>Pausar</button>
+        <button id="btnReset" disabled>Reiniciar</button>
+    </div>
+
+    <div class="dashboard">
+        <div class="graph-container" id="graphContainer">
+            <svg id="svgCanvas"></svg>
+        </div>
+
+        <div class="side-panel">
+            <div class="sequence-box">
+                <h2>Orden de Sincronización</h2>
+                <div id="sequenceOutput" class="sequence-output">Esperando inicio...</div>
+            </div>
+
+            <div class="matrix-container">
+                <h2>Matriz de Adyacencia (7x7)</h2>
+                <table id="matrixTable">
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const nodes = [
+            { id: 0, label: "SC", name: "Servidor Central", x: 300, y: 50 },
+            { id: 1, label: "MA", name: "Micro. Cuentas", x: 150, y: 150 },
+            { id: 2, label: "MP", name: "Micro. Pagos", x: 450, y: 150 },
+            { id: 3, label: "UC", name: "DB1: Usuarios", x: 75, y: 280 },
+            { id: 4, label: "SB", name: "DB2: Saldos", x: 225, y: 280 },
+            { id: 5, label: "HT", name: "DB3: Historial", x: 375, y: 280 },
+            { id: 6, label: "P", name: "DB4: Pasarela", x: 525, y: 280 }
+        ];
+
+        const edges = [ [0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6] ];
+
+        const traversals = {
+            preorder: [0, 1, 3, 4, 2, 5, 6],
+            inorder: [3, 1, 4, 0, 5, 2, 6],
+            postorder: [3, 4, 1, 5, 6, 2, 0]
+        };
+
+        const graphContainer = document.getElementById('graphContainer');
+        const svgCanvas = document.getElementById('svgCanvas');
+        const matrixTable = document.getElementById('matrixTable');
+        
+        let timer = null;
+        let isPaused = false;
+        let currentIndex = 0;
+        let currentPath = [];
+        let currentSequence = [];
+        let currentSpeed = 1200;
+
+        function initGraph() {
+            // Dibujar las líneas base (físicas) del árbol
+            edges.forEach(edge => {
+                const n1 = nodes[edge[0]];
+                const n2 = nodes[edge[1]];
+                const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                line.setAttribute("x1", n1.x); 
+                line.setAttribute("y1", n1.y);
+                line.setAttribute("x2", n2.x); 
+                line.setAttribute("y2", n2.y);
+                svgCanvas.appendChild(line);
+            });
+
+            // Dibujar los nodos
+            nodes.forEach(n => {
+                const nodeDiv = document.createElement('div');
+                nodeDiv.className = 'node';
+                nodeDiv.id = `node-${n.id}`;
+                nodeDiv.style.left = `${n.x}px`;
+                nodeDiv.style.top = `${n.y}px`;
+                nodeDiv.innerText = n.label;
+
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'node-label';
+                labelDiv.innerText = n.name;
+                nodeDiv.appendChild(labelDiv);
+
+                graphContainer.appendChild(nodeDiv);
+            });
+        }
+
+        function initMatrix() {
+            let headerRow = '<tr><th></th>';
+            for(let i=0; i<7; i++) headerRow += `<th id="th-col-${i}">${nodes[i].label}</th>`;
+            headerRow += '</tr>';
+            matrixTable.innerHTML = headerRow;
+
+            for(let i=0; i<7; i++) {
+                let row = `<tr><th id="th-row-${i}">${nodes[i].label}</th>`;
+                for(let j=0; j<7; j++) {
+                    let isConnected = edges.some(e => (e[0]===i && e[1]===j) || (e[0]===j && e[1]===i)) ? 1 : 0;
+                    row += `<td id="cell-${i}-${j}">${isConnected}</td>`;
+                }
+                row += '</tr>';
+                matrixTable.innerHTML += row;
+            }
+        }
+
+        function resetSimulation() {
+            clearInterval(timer);
+            isPaused = false;
+            
+            // Remover estilos activos de nodos y matriz
+            document.querySelectorAll('.node').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('td, th').forEach(el => {
+                el.classList.remove('active-cell');
+                el.classList.remove('active-header');
+            });
+            
+            // Destruir todas las insignias numéricas
+            document.querySelectorAll('.node-badge').forEach(el => el.remove());
+            
+            document.getElementById('sequenceOutput').innerText = 'Esperando inicio...';
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnPause').disabled = true;
+            document.getElementById('btnPause').innerText = 'Pausar';
+            document.getElementById('btnReset').disabled = true;
+            document.getElementById('algorithm').disabled = false;
+        }
+
+        function highlightNode(nodeId, activeNodesList) {
+            // Desmarcar el nodo anterior para mantener el foco en el actual
+            document.querySelectorAll('.node').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('td, th').forEach(el => {
+                el.classList.remove('active-cell');
+                el.classList.remove('active-header');
+            });
+
+            // Activar nodo actual
+            const targetNode = document.getElementById(`node-${nodeId}`);
+            targetNode.classList.add('active');
+
+            // Crear y adjuntar el número de secuencia si no existe
+            let badge = targetNode.querySelector('.node-badge');
+            if (!badge) {
+                badge = document.createElement('div');
+                badge.className = 'node-badge';
+                // El número cronológico es igual al tamaño del array actual de nodos visitados
+                badge.innerText = activeNodesList.length;
+                targetNode.appendChild(badge);
+            }
+
+            // Resaltar cruce en la Matriz
+            document.getElementById(`th-row-${nodeId}`).classList.add('active-header');
+            document.getElementById(`th-col-${nodeId}`).classList.add('active-header');
+            for(let i=0; i<7; i++) {
+                document.getElementById(`cell-${nodeId}-${i}`).classList.add('active-cell');
+                document.getElementById(`cell-${i}-${nodeId}`).classList.add('active-cell');
+            }
+
+            // Actualizar panel de texto
+            const names = activeNodesList.map(id => nodes[id].label).join(' → ');
+            document.getElementById('sequenceOutput').innerText = names;
+        }
+
+        function runTimer() {
+            timer = setInterval(() => {
+                if (currentIndex < currentSequence.length) {
+                    const activeNode = currentSequence[currentIndex];
+                    currentPath.push(activeNode);
+                    highlightNode(activeNode, currentPath);
+                    currentIndex++;
+                } else {
+                    clearInterval(timer);
+                    document.getElementById('btnPause').disabled = true;
+                    // Dejar el último nodo desmarcado pero con su número
+                    document.querySelectorAll('.node').forEach(el => el.classList.remove('active'));
+                    document.querySelectorAll('td, th').forEach(el => {
+                        el.classList.remove('active-cell');
+                        el.classList.remove('active-header');
+                    });
+                    document.getElementById('sequenceOutput').innerHTML += ' <br><span style="color:#28a745;">[Sincronización Completada]</span>';
+                }
+            }, currentSpeed);
+        }
+
+        function startSimulation() {
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnPause').disabled = false;
+            document.getElementById('btnReset').disabled = false;
+            document.getElementById('algorithm').disabled = true;
+
+            const algo = document.getElementById('algorithm').value;
+            currentSequence = traversals[algo];
+            currentSpeed = parseInt(document.getElementById('speed').value);
+            
+            currentIndex = 0;
+            currentPath = [];
+
+            // Limpiar interfaz visual
+            document.querySelectorAll('.node').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.node-badge').forEach(el => el.remove());
+            document.getElementById('sequenceOutput').innerText = '';
+
+            runTimer();
+        }
+
+        function togglePause() {
+            if (isPaused) {
+                isPaused = false;
+                document.getElementById('btnPause').innerText = 'Pausar';
+                runTimer();
+            } else {
+                isPaused = true;
+                clearInterval(timer);
+                document.getElementById('btnPause').innerText = 'Reanudar';
+            }
+        }
+
+        document.getElementById('btnStart').addEventListener('click', startSimulation);
+        document.getElementById('btnPause').addEventListener('click', togglePause);
+        document.getElementById('btnReset').addEventListener('click', resetSimulation);
+        
+        document.getElementById('speed').addEventListener('input', (e) => {
+            currentSpeed = parseInt(e.target.value);
+            if (document.getElementById('btnStart').disabled && !isPaused && currentIndex < currentSequence.length) {
+                clearInterval(timer);
+                runTimer();
+            }
+        });
+
+        initGraph();
+        initMatrix();
+    </script>
+</body>
+</html>
